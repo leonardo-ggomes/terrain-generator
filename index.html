@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Forest Terrain Editor</title>
+<link rel="stylesheet" href="forest_editor.css">
+</head>
+<body>
+
+<div id="loading"><h1>FOREST EDITOR</h1><p>INICIANDO ENGINE...</p><div id="lw"><div id="lb"></div></div></div>
+
+<div id="app">
+<div id="topbar">
+  <div class="logo">&#9650; FOREST EDITOR</div>
+  <div class="top-sep"></div>
+  <button class="menu-btn" onclick="openModal('new')">NOVO</button>
+  <button class="menu-btn" onclick="exportGLB()">EXPORTAR GLB</button>
+  <button class="menu-btn" onclick="exportHeightmap()">EXPORTAR HM</button>
+  <button class="menu-btn" onclick="importHeightmap()">IMPORTAR HM</button>
+  <div class="top-sep"></div>
+  <div class="top-tool">
+    <button class="ttb on" id="tb-orbit" onclick="setCam('orbit')" title="Orbita">O</button>
+    <button class="ttb" id="tb-fly" onclick="setCam('fly')" title="Fly WASD">F</button>
+    <button class="ttb" id="tb-third" onclick="setCam('third')" title="Third Person">T</button>
+    <span class="ttb-label">CAM</span>
+  </div>
+  <div class="top-sep"></div>
+  <div class="top-tool">
+    <button class="ttb" onclick="undo()" title="Ctrl+Z">Z</button>
+    <button class="ttb" onclick="redo()" title="Ctrl+Y">Y</button>
+  </div>
+  <div style="flex:1"></div>
+  <span style="font-size:9px;color:var(--text2)" id="fps-display">-- FPS</span>
+</div>
+
+<div id="left">
+  <div class="panel-section">
+    <div class="panel-header">FERRAMENTAS</div>
+    <div class="panel-body">
+      <div class="tools-grid">
+        <div class="tool on" id="tl-up"     onclick="setTool('up')">&#9650;<span>ELEVAR</span></div>
+        <div class="tool"    id="tl-down"   onclick="setTool('down')">&#9660;<span>BAIXAR</span></div>
+        <div class="tool"    id="tl-smooth" onclick="setTool('smooth')">~<span>SUAVIZ</span></div>
+        <div class="tool"    id="tl-flat"   onclick="setTool('flat')">&#9644;<span>PLANAR</span></div>
+        <div class="tool"    id="tl-road"   onclick="setTool('road')">&#9632;<span>ESTRADA</span></div>
+        <div class="tool"    id="tl-water"  onclick="setTool('water')">&#9676;<span>AGUA</span></div>
+        <div class="tool"    id="tl-tree"   onclick="setTool('tree')">T<span>ARVORE</span></div>
+        <div class="tool"    id="tl-rock"   onclick="setTool('rock')">R<span>ROCHA</span></div>
+        <div class="tool"    id="tl-grass"  onclick="setTool('grass')">G<span>GRAMA</span></div>
+        <div class="tool"    id="tl-erase"  onclick="setTool('erase')">X<span>APAGAR</span></div>
+        <div class="tool"    id="tl-stamp"  onclick="setTool('stamp')">N<span>STAMP</span></div>
+        <div class="tool"    id="tl-ridge"  onclick="setTool('ridge')">&#8963;<span>CRISTA</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-header">PINCEL</div>
+    <div class="panel-body" id="sec-brush">
+      <div class="row"><label>Raio</label>
+        <input type="range" id="sl-r" min="1" max="40" value="10" oninput="BR=+this.value;document.getElementById('vr').textContent=this.value">
+        <span class="v" id="vr">10</span></div>
+      <div class="row"><label>Forca</label>
+        <input type="range" id="sl-s" min="1" max="30" value="8" oninput="BS=+this.value;document.getElementById('vs').textContent=this.value">
+        <span class="v" id="vs">8</span></div>
+      <div class="row"><label>Opacidade</label>
+        <input type="range" id="sl-bop" min="5" max="100" value="100" oninput="document.getElementById('vbop').textContent=this.value+'%'">
+        <span class="v" id="vbop">100%</span></div>
+      <div class="row"><label>Formato</label>
+        <select id="sel-brush">
+          <option value="smooth">Suave (cos)</option>
+          <option value="linear">Linear</option>
+          <option value="sharp">Afiado</option>
+          <option value="flat">Plano</option>
+          <option value="sphere">Esferico</option>
+          <option value="pyramid">Piramide</option>
+          <option value="cliff">Cliff Step</option>
+          <option value="noise">Ruidoso</option>
+          <option value="crater">Cratera</option>
+        </select></div>
+      <div class="row" id="flat-row" style="display:none"><label>Alvo Y</label>
+        <input type="range" id="sl-ft" min="-5" max="40" value="0" step="0.5" oninput="flatTarget=+this.value;document.getElementById('vft').textContent=this.value">
+        <span class="v" id="vft">0</span></div>
+      <div class="row">
+        <label>Inverter</label>
+        <input type="checkbox" id="cb-binvert" style="width:auto">
+        <label style="width:auto;flex:1;margin-left:4px;font-size:9px">Inverter direcao</label>
+      </div>
+      <div class="row">
+        <label>Simetria</label>
+        <select id="sel-bsym">
+          <option value="none">Nenhuma</option>
+          <option value="x">Eixo X</option>
+          <option value="z">Eixo Z</option>
+          <option value="xz">X + Z</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="panel-section" id="sec-tree-opts" style="display:none">
+    <div class="panel-header">ARVORE</div>
+    <div class="panel-body">
+      <div class="row"><label>Tipo</label>
+        <select id="sel-tree"><option value="pine">Pinheiro</option><option value="oak">Carvalho</option><option value="palm">Palmeira</option><option value="birch">Betula</option></select></div>
+      <div class="row"><label>Escala</label>
+        <input type="range" id="sl-ts" min="3" max="25" value="10" oninput="document.getElementById('vts').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="vts">1.0</span></div>
+      <div class="row"><label>Variacao</label>
+        <input type="range" id="sl-tv" min="0" max="10" value="4" oninput="document.getElementById('vtv').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="vtv">0.4</span></div>
+    </div>
+  </div>
+  <div class="panel-section" id="sec-rock-opts" style="display:none">
+    <div class="panel-header">ROCHA</div>
+    <div class="panel-body">
+      <div class="row"><label>Tamanho</label>
+        <input type="range" id="sl-rs2" min="2" max="30" value="8" oninput="document.getElementById('vrs2').textContent=(this.value/5).toFixed(1)">
+        <span class="v" id="vrs2">1.6</span></div>
+    </div>
+  </div>
+  <div class="panel-section" id="sec-water-opts" style="display:none">
+    <div class="panel-header">AGUA</div>
+    <div class="panel-body">
+      <div class="row"><label>Nivel</label>
+        <input type="range" id="sl-wl" min="-5" max="30" value="5" step="0.1"
+          oninput="setWaterLevel(+this.value);document.getElementById('vwl').textContent=parseFloat(this.value).toFixed(1)">
+        <span class="v" id="vwl">5.0</span></div>
+      <div style="height:1px;background:var(--border);margin:4px 0"></div>
+      <div class="row"><label>Cor Rasa</label>
+        <input type="color" id="col-wshallow" value="#1a6a8a" oninput="applyWaterParams()"></div>
+      <div class="row"><label>Cor Funda</label>
+        <input type="color" id="col-wdeep"    value="#0a2a4a" oninput="applyWaterParams()"></div>
+      <div class="row"><label>Cor Sol</label>
+        <input type="color" id="col-wsun"     value="#ffffff" oninput="applyWaterParams()"></div>
+      <div style="height:1px;background:var(--border);margin:4px 0"></div>
+      <div class="row"><label>Transparenc.</label>
+        <input type="range" id="sl-walpha" min="0" max="100" value="88" step="1"
+          oninput="applyWaterParams();document.getElementById('v-walpha').textContent=this.value+'%'">
+        <span class="v" id="v-walpha">88%</span></div>
+      <div class="row"><label>Distorcao</label>
+        <input type="range" id="sl-wdist" min="0" max="100" value="35" step="1"
+          oninput="applyWaterParams();document.getElementById('v-wdist').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-wdist">3.5</span></div>
+      <div class="row"><label>Escala Onda</label>
+        <input type="range" id="sl-wsize" min="1" max="100" value="15" step="1"
+          oninput="applyWaterParams();document.getElementById('v-wsize').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-wsize">1.5</span></div>
+      <div class="row"><label>Velocidade</label>
+        <input type="range" id="sl-wspeed" min="1" max="50" value="10" step="1"
+          oninput="document.getElementById('v-wspeed').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-wspeed">1.0</span></div>
+      <div class="row"><label>Reflexo</label>
+        <input type="range" id="sl-wrefl" min="0" max="10" value="5" step="1"
+          oninput="applyWaterParams();document.getElementById('v-wrefl').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-wrefl">0.5</span></div>
+      <div style="height:1px;background:var(--border);margin:4px 0"></div>
+      <div class="row"><label>Normal Res</label>
+        <select id="sel-wnres" onchange="rebuildWaterNormals()">
+          <option value="64">64 (rapido)</option>
+          <option value="128" selected>128 (normal)</option>
+          <option value="256">256 (alto)</option>
+          <option value="512">512 (ultra)</option>
+        </select></div>
+      <div class="row"><label>Octaves</label>
+        <input type="range" id="sl-woct" min="1" max="6" value="4" step="1"
+          oninput="rebuildWaterNormals();document.getElementById('v-woct').textContent=this.value">
+        <span class="v" id="v-woct">4</span></div>
+      <div class="row"><label>Rugosidade</label>
+        <input type="range" id="sl-wrough" min="1" max="20" value="8" step="1"
+          oninput="rebuildWaterNormals();document.getElementById('v-wrough').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-wrough">0.8</span></div>
+      <div class="row"><label>Espuma</label>
+        <input type="range" id="sl-wfoam" min="0" max="10" value="3" step="1"
+          oninput="applyWaterParams();document.getElementById('v-wfoam').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-wfoam">0.3</span></div>
+    </div>
+  </div>
+  <div style="flex:1"></div>
+  <div class="panel-body">
+    <button class="btn orange" onclick="openModal('gen')">AUTO GERAR MUNDO</button>
+    <button class="btn red" onclick="if(confirm('Limpar objetos?'))clearAll()">LIMPAR TUDO</button>
+  </div>
+</div>
+
+<div id="viewport">
+  <canvas id="c"></canvas>
+  <div id="brush-ring"></div>
+  <div id="stats">VERTS: <span id="st-v">0</span> | TRIS: <span id="st-t">0</span></div>
+  <div id="caminfo">CAM: Orbita<br>RMB: rotar | MMB: pan | Scroll: zoom</div>
+  <div id="xhair"></div>
+</div>
+
+<div id="right">
+  <div class="panel-section">
+    <div class="panel-header">MUNDO</div>
+    <div class="panel-body">
+      <div class="row"><label>Resolucao</label>
+        <select id="sel-res"><option value="64">64x64</option><option value="128" selected>128x128</option><option value="256">256x256</option><option value="512">512x512</option></select></div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-header">TEXTURAS</div>
+    <div class="panel-body">
+      <!-- Layer selector tabs -->
+      <div style="display:flex;gap:3px;margin-bottom:6px;flex-wrap:wrap">
+        <button class="ttb on" id="tlb0" onclick="selectTexLayer(0)" style="width:30px;font-size:9px">G</button>
+        <button class="ttb" id="tlb1" onclick="selectTexLayer(1)" style="width:30px;font-size:9px">D</button>
+        <button class="ttb" id="tlb2" onclick="selectTexLayer(2)" style="width:30px;font-size:9px">R</button>
+        <button class="ttb" id="tlb3" onclick="selectTexLayer(3)" style="width:30px;font-size:9px">A</button>
+        <button class="ttb" id="tlb4" onclick="selectTexLayer(4)" style="width:30px;font-size:9px">M</button>
+        <button class="ttb" id="tlb5" onclick="selectTexLayer(5)" style="width:30px;font-size:9px">N</button>
+      </div>
+      <!-- Active layer name + paint button -->
+      <div id="tex-layer-name" style="font-size:9px;color:var(--accent2);margin-bottom:6px;letter-spacing:1px">CAMADA: GRAMA</div>
+      <!-- Slots for current layer: diff, normal, spec, ao -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px">
+        <div class="tslot on" id="ts-diff" onclick="setTex(activeTexLayer)">
+          <div class="tthumb" id="tt-diff" style="background:linear-gradient(135deg,#1a4a0a,#2a6a18)">
+            DIFF<div class="tupload" onclick="uploadTexMap(event,'diff')">+</div></div>
+          <span>ALBEDO/DIFF</span></div>
+        <div class="tslot" id="ts-norm">
+          <div class="tthumb" id="tt-norm" style="background:linear-gradient(135deg,#7878cc,#8888ff)">
+            NRM<div class="tupload" onclick="uploadTexMap(event,'norm')">+</div></div>
+          <span>NORMAL MAP</span></div>
+        <div class="tslot" id="ts-spec">
+          <div class="tthumb" id="tt-spec" style="background:linear-gradient(135deg,#222,#444)">
+            SPEC<div class="tupload" onclick="uploadTexMap(event,'spec')">+</div></div>
+          <span>SPECULAR</span></div>
+        <div class="tslot" id="ts-ao">
+          <div class="tthumb" id="tt-ao" style="background:linear-gradient(135deg,#111,#333)">
+            AO<div class="tupload" onclick="uploadTexMap(event,'ao')">+</div></div>
+          <span>AO/ROUGH</span></div>
+      </div>
+      <!-- Hidden old slots for paint compatibility -->
+      <div style="display:none">
+        <div id="ts0" onclick="setTex(0)"><div id="tt0"></div></div>
+        <div id="ts1" onclick="setTex(1)"><div id="tt1"></div></div>
+        <div id="ts2" onclick="setTex(2)"><div id="tt2"></div></div>
+        <div id="ts3" onclick="setTex(3)"><div id="tt3"></div></div>
+        <div id="ts4" onclick="setTex(4)"><div id="tt4"></div></div>
+        <div id="ts5" onclick="setTex(5)"><div id="tt5"></div></div>
+      </div>
+      <div style="height:1px;background:var(--border);margin:4px 0"></div>
+      <div class="row"><label>Escala UV</label>
+        <input type="range" id="sl-uvs" min="5" max="80" value="25" oninput="updateTexScale()">
+        <span class="v" id="vuv">25</span></div>
+      <div class="row"><label>Normal Int.</label>
+        <input type="range" id="sl-nrmint" min="0" max="30" value="10" oninput="updateShaderQuality();document.getElementById('v-nrmint').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-nrmint">1.0</span></div>
+      <div class="row"><label>Spec Power</label>
+        <input type="range" id="sl-specpow" min="1" max="100" value="32" oninput="updateShaderQuality();document.getElementById('v-specpow').textContent=this.value">
+        <span class="v" id="v-specpow">32</span></div>
+      <div class="row"><label>AO Forca</label>
+        <input type="range" id="sl-aostr" min="0" max="10" value="5" oninput="updateShaderQuality();document.getElementById('v-aostr').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-aostr">0.5</span></div>
+      <div class="row"><label>Triplanar</label>
+        <input type="checkbox" id="cb-triplanar" checked onchange="updateShaderQuality()">
+        <label style="font-size:9px;flex:1;margin-left:4px">Rochas triplanar</label></div>
+      <div class="row"><label>Bump Proc</label>
+        <input type="range" id="sl-bumpint" min="0" max="20" value="4" oninput="updateShaderQuality();document.getElementById('v-bumpint').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="v-bumpint">0.4</span></div>
+      <button class="btn" onclick="rebuildShader()" style="margin-top:4px">RECOMPILAR SHADER</button>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-header">AMBIENTE</div>
+    <div class="panel-body">
+      <div class="row"><label>Hora</label>
+        <input type="range" id="sl-tod" min="0" max="240" value="100" oninput="setTOD(+this.value/10)">
+        <span class="v" id="vtod">10h</span></div>
+      <div class="row"><label>Neblina</label>
+        <input type="range" id="sl-fog" min="0" max="100" value="25" oninput="setFog(+this.value)">
+        <span class="v" id="vfog">25</span></div>
+      <div class="row"><label>Sol Int.</label>
+        <input type="range" id="sl-sun" min="0" max="30" value="15" oninput="sunLight.intensity=this.value/10;document.getElementById('vsun').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="vsun">1.5</span></div>
+      <div class="row"><label>Amb Int.</label>
+        <input type="range" id="sl-amb" min="0" max="20" value="7" oninput="ambLight.intensity=this.value/10;document.getElementById('vamb').textContent=(this.value/10).toFixed(1)">
+        <span class="v" id="vamb">0.7</span></div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-header">CAMADAS</div>
+    <div class="panel-body" style="font-size:9px;">
+      <div class="row"><label style="width:auto;flex:1">Terreno</label><input type="checkbox" checked onchange="terrain&&(terrain.visible=this.checked)"></div>
+      <div class="row"><label style="width:auto;flex:1">Agua</label><input type="checkbox" checked onchange="waterMesh&&(waterMesh.visible=this.checked)"></div>
+      <div class="row"><label style="width:auto;flex:1">Arvores</label><input type="checkbox" checked onchange="treeGrp.visible=this.checked"></div>
+      <div class="row"><label style="width:auto;flex:1">Rochas</label><input type="checkbox" checked onchange="rockInst&&(rockInst.visible=this.checked)"></div>
+      <div class="row"><label style="width:auto;flex:1">Grama</label><input type="checkbox" checked onchange="grassInst&&(grassInst.visible=this.checked)"></div>
+      <div class="row"><label style="width:auto;flex:1">Grade</label><input type="checkbox" onchange="gridHelper&&(gridHelper.visible=this.checked)"></div>
+      <div class="row"><label style="width:auto;flex:1">Wireframe</label><input type="checkbox" onchange="toggleWireframe(this.checked)"></div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-header">INFO</div>
+    <div class="panel-body" style="font-size:9px;line-height:2;color:var(--text2)">
+      Arvores: <span class="sb-val" id="inf-trees">0</span><br>
+      Rochas: <span class="sb-val" id="inf-rocks">0</span><br>
+      Grama: <span class="sb-val" id="inf-grass">0</span><br>
+      Cam: <span class="sb-val" id="inf-cam">-</span>
+    </div>
+  </div>
+</div>
+
+<div id="statusbar">
+  <span>Ferr: <span class="sb-val" id="sb-tool">ELEVAR</span></span>
+  <div class="sb-sep"></div>
+  <span>Pos: <span class="sb-val" id="sb-pos">-</span></span>
+  <div class="sb-sep"></div>
+  <span>Alt: <span class="sb-val" id="sb-h">-</span></span>
+  <div class="sb-sep"></div>
+  <span style="margin-left:auto;color:var(--text2)">1-9:ferramentas | O:orbita | F:fly | T:third | Ctrl+Z:undo</span>
+</div>
+</div>
+
+<div id="modal" onclick="if(event.target===this)closeModal()">
+  <div id="modal-box">
+    <h3 id="modal-title">NOVO TERRENO</h3>
+    <div id="modal-body"></div>
+    <div class="modal-btns">
+      <button class="btn" id="modal-ok" onclick="modalOk()">CONFIRMAR</button>
+      <button class="btn red" onclick="closeModal()">CANCELAR</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fi-tex"  accept="image/*"      style="display:none" onchange="onTexFile(this)">
+<input type="file" id="fi-hmap" accept="image/*,.png" style="display:none" onchange="onHmapFile(this)">
+
+<script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+    "three/examples/jsm/objects/Water.js": "https://unpkg.com/three@0.128.0/examples/jsm/objects/Water.js",
+    "three/examples/jsm/objects/Water2.js": "https://unpkg.com/three@0.128.0/examples/jsm/objects/Water2.js"
+  }
+}
+</script>
+<script type="module" src="forest_editor.js"></script>
+</body>
+</html>
